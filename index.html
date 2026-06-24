@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sistem Buku Peraturan Desa - Permendagri No. 46 Tahun 2015</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+    * { font-family: 'Inter', sans-serif; }
+    .gradient-bg { background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%); }
+    .glass { backdrop-filter: blur(10px); background: rgba(255,255,255,0.95); }
+    .animate-fade-in { animation: fadeIn 0.3s ease-in-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .table-bordered { border-collapse: collapse; }
+    .table-bordered th, .table-bordered td { border: 1px solid #334155; }
+    .table-bordered th { background: #e2e8f0; }
+    input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; }
+    .scroll-smooth { scroll-behavior: smooth; }
+    
+    @media print {
+        .no-print { display: none !important; }
+        body { background: white !important; }
+        .print-area { box-shadow: none !important; border: none !important; }
+        .table-bordered th, .table-bordered td { border: 1px solid #000 !important; }
+        @page { size: F4 landscape; margin: 1.5cm 1cm; }
+    }
+    
+    @media (max-width: 768px) {
+        .mobile-stack { flex-direction: column !important; }
+        .mobile-full { width: 100% !important; }
+        .mobile-hide { display: none; }
+        .table-wrapper { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    }
+</style>
+</head>
+<body class="bg-slate-50 scroll-smooth">
+    <!-- Header -->
+    <header class="gradient-bg text-white shadow-lg sticky top-0 z-50 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex items-center justify-between mobile-stack gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="bg-white/20 p-3 rounded-xl">
+                        <i class="fa-solid fa-book-legal text-2xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl md:text-2xl font-bold">Buku Peraturan Desa</h1>
+                        <p class="text-sm text-blue-100">Permendagri No. 46 Tahun 2015 - Lampiran A.1</p>
+                    </div>
+                <div class="flex gap-2 mobile-full flex-wrap">
+                    <button id="btnPengaturan" class="bg-white/20 hover:bg-white/30 px-4 py-2 rounded-lg text-sm font-medium transition">
+                        <i class="fa-solid fa-gear mr-2"></i>Pengaturan
+                    </button>
+                    <button id="btnModeAdmin" class="bg-white/20 hover:bg-white/30 px-4 py-2 rounded-lg text-sm font-medium transition">
+                        <i class="fa-solid fa-user-shield mr-2"></i>Mode Admin
+                    </button>
+                    <button id="btnPrint" class="bg-white/20 hover:bg-white/30 px-4 py-2 rounded-lg text-sm font-medium transition">
+                        <i class="fa-solid fa-print mr-2"></i>Cetak
+                    </button>
+                    <button id="btnBackup" class="bg-white/20 hover:bg-white/30 px-4 py-2 rounded-lg text-sm font-medium transition mobile-hide">
+                        <i class="fa-solid fa-download mr-2"></i>Backup
+                    </button>
+                    <label for="restoreFile" class="bg-white/20 hover:bg-white/30 px-4 py-2 rounded-lg text-sm font-medium transition cursor-pointer mobile-hide text-center">
+                        <i class="fa-solid fa-upload mr-2"></i>Restore
+                    </label>
+                    <input type="file" id="restoreFile" accept=".json" class="hidden">
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <!-- Stats Cards -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6 no-print">
+            <div class="glass p-4 rounded-xl shadow-sm border border-slate-200">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-slate-500 text-sm">Total Perdes</p>
+                        <p class="text-2xl font-bold text-slate-800" id="totalPerdes">0</p>
+                    </div>
+                    <div class="bg-blue-100 p-3 rounded-lg">
+                        <i class="fa-solid fa-file-lines text-blue-600"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="glass p-4 rounded-xl shadow-sm border border-slate-200">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-slate-500 text-sm">Tahun Aktif</p>
+                        <p class="text-2xl font-bold text-slate-800" id="tahunAktif">0</p>
+                    </div>
+                    <div class="bg-emerald-100 p-3 rounded-lg">
+                        <i class="fa-solid fa-calendar text-emerald-600"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="glass p-4 rounded-xl shadow-sm border border-slate-200">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-slate-500 text-sm">Tahun Ini</p>
+                        <p class="text-2xl font-bold text-slate-800" id="perdesTahunIni">0</p>
+                    </div>
+                    <div class="bg-amber-100 p-3 rounded-lg">
+                        <i class="fa-solid fa-chart-line text-amber-600"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="glass p-4 rounded-xl shadow-sm border border-slate-200">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-slate-500 text-sm">File Tersimpan</p>
+                        <p class="text-2xl font-bold text-slate-800" id="fileCount">0</p>
+                    </div>
+                    <div class="bg-purple-100 p-3 rounded-lg">
+                        <i class="fa-solid fa-file-pdf text-purple-600"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-4 gap-6">
+            <!-- Form Input -->
+            <div class="xl:col-span-1 no-print">
+                <div class="glass rounded-xl shadow-sm border border-slate-200 p-6 sticky top-24">
+                    <h2 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-pen-to-square text-blue-600"></i>
+                        Input Peraturan Desa
+                    </h2>
+                    <form id="formPerdes" class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Tahun <span class="text-red-500">*</span></label>
+                            <input type="number" id="tahun" min="2000" max="2100" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent transition" required>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Nomor Perdes</label>
+                            <div class="relative">
+                                <input type="text" id="nomorPerdes" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-slate-50 cursor-not-allowed text-sm" readonly>
+                                <div class="absolute inset-y-0 right-0 flex items-center pr-3">
+                                    <i class="fa-solid fa-lock text-slate-400 text-xs"></i>
+                                </div>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-1">Otomatis & terkunci</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Tanggal Perdes <span class="text-red-500">*</span></label>
+                            <input type="date" id="tglPerdes" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent transition" required>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">No & Tgl Keputusan BPD</label>
+                            <input type="text" id="noTglBpd" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500" placeholder="01/BPD/2024, 15-01-2024">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Tentang <span class="text-red-500">*</span></label>
+                            <textarea id="tentang" rows="2" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent transition" placeholder="Contoh: APBDes Tahun..." required></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Uraian Singkat</label>
+                            <textarea id="uraianSingkat" rows="2" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500" placeholder="Ringkasan isi perdes"></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Tgl Kesepakatan Perdes</label>
+                            <input type="date" id="tglKesepakatan" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">No & Tgl Dilaporkan</label>
+                            <input type="text" id="noTglDilaporkan" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500" placeholder="145/PD/2024, 20-01-2024">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">No & Tgl Lembaran Desa</label>
+                            <input type="text" id="noTglLembaran" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500" placeholder="LD 01/2024, 25-01-2024">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">No & Tgl Berita Desa</label>
+                            <input type="text" id="noTglBerita" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500" placeholder="BD 01/2024, 25-01-2024">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Keterangan</label>
+                            <input type="text" id="keterangan" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500" placeholder="Berlaku/Dicabut/dll">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Upload File PDF</label>
+                            <input type="file" id="filePdf" accept=".pdf" class="w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer">
+                            <p class="text-xs text-slate-500 mt-1">Maks. 5MB</p>
+                        </div>
+                        <button type="submit" class="w-full gradient-bg text-white py-2.5 rounded-lg text-sm font-medium hover:opacity-90 transition shadow-md">
+                            <i class="fa-solid fa-floppy-disk mr-2"></i>Simpan Perdes
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Tabel & Filter -->
+            <div class="xl:col-span-3">
+                <div class="glass rounded-xl shadow-sm border border-slate-200 p-6 print-area">
+                    <!-- Kop Surat -->
+                    <div class="hidden print:block mb-6">
+                        <div class="text-center border-b-2 border-black pb-4">
+                            <h2 class="text-xl font-bold uppercase">PEMERINTAH DESA <span id="printNamaDesa">________</span></h2>
+                            <h3 class="text-lg font-bold">BUKU PERATURAN DI DESA</h3>
+                            <p class="text-sm">TAHUN <span id="printTahun">________</span></p>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 no-print">
+                        <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-table text-blue-600"></i>
+                            A.1 BUKU PERATURAN DI DESA
+                        </h2>
+                        <div class="flex gap-2">
+                            <button id="btnExportExcel" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+                                <i class="fa-solid fa-file-excel mr-2"></i>Excel
+                            </button>
+                            <button id="btnExportPDF" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+                                <i class="fa-solid fa-file-pdf mr-2"></i>PDF
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Filter -->
+                    <div class="bg-slate-50 p-4 rounded-lg mb-4 border border-slate-200 no-print">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Filter Tahun</label>
+                                <select id="filterTahun" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+                                    <option value="">Semua Tahun</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Cari Nomor</label>
+                                <input type="text" id="filterNomor" placeholder="Contoh: 01/2024" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Kata Kunci</label>
+                                <input type="text" id="filterKeyword" placeholder="Cari tentang..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tabel -->
+                    <div class="table-wrapper">
+                        <table class="w-full text-xs table-bordered">
+                            <thead class="text-slate-800">
+                                <tr>
+                                    <th class="px-2 py-2 font-semibold" style="width: 3%;">NO<br>URUT</th>
+                                    <th class="px-2 py-2 font-semibold" style="width: 10%;">NOMOR DAN<br>TANGGAL<br>PERATURAN<br>DESA</th>
+                                    <th class="px-2 py-2 font-semibold" style="width: 10%;">NOMOR DAN<br>TANGGAL<br>KEPUTUSAN<br>BPD</th>
+                                    <th class="px-2 py-2 font-semibold" style="width: 15%;">TENTANG</th>
+                                    <th class="px-2 py-2 font-semibold" style="width: 15%;">URAIAN<br>SINGKAT</th>
+                                    <th class="px-2 py-2 font-semibold" style="width: 8%;">TANGGAL<br>KESEPAKATAN<br>PERATURAN<br>DESA</th>
+                                    <th class="px-2 py-2 font-semibold" style="width: 9%;">NOMOR DAN<br>TANGGAL<br>DILAPORKAN</th>
+                                    <th class="px-2 py-2 font-semibold" style="width: 10%;">NOMOR DAN<br>TANGGAL<br>DIUNDANGKAN<br>DALAM<br>LEMBARAN DESA</th>
+                                    <th class="px-2 py-2 font-semibold" style="width: 10%;">NOMOR DAN<br>TANGGAL<br>DIUNDANGKAN<br>DALAM<br>BERITA DESA</th>
+                                    <th class="px-2 py-2 font-semibold" style="width: 7%;">KETERANGAN</th>
+                                    <th class="px-2 py-2 font-semibold no-print" style="width: 3%;">AKSI</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tableBody">
+                            </tbody>
+                        </table>
+                        <div id="emptyState" class="hidden text-center py-12">
+                            <i class="fa-solid fa-inbox text-4xl text-slate-300 mb-3"></i>
+                            <p class="text-slate-500">Belum ada data Peraturan Desa</p>
+                        </div>
+                    </div>
+
+                    <!-- Tanda Tangan -->
+                    <div class="hidden print:block mt-12">
+                        <div class="grid grid-cols-2 gap-8">
+                            <div></div>
+                            <div class="text-center">
+                                <p class="mb-1">Mengetahui,</p>
+                                <p class="font-bold mb-20">Kepala Desa <span id="ttdNamaDesa">________</span></p>
+                                <p class="font-bold underline" id="ttdKepalaDesa">_____________________</p>
+                                <p>NIP: <span id="ttdNipKades">-</span></p>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-8 mt-8">
+                            <div></div>
+                            <div class="text-center">
+                                <p class="mb-20">Sekretaris Desa</p>
+                                <p class="font-bold underline" id="ttdSekdes">_____________________</p>
+                                <p>NIP: <span id="ttdNipSekdes">-</span></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 text-xs text-slate-500 bg-blue-50 p-3 rounded-lg border border-blue-200 no-print">
+                        <i class="fa-solid fa-circle-info text-blue-600 mr-2"></i>
+                        <strong>Info:</strong> Format sesuai Lampiran A.1 Permendagri No. 46 Tahun 2015. Nomor Perdes terkunci setelah disimpan. Hanya admin yang dapat menghapus.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal Pengaturan Desa -->
+    <div id="modalPengaturan" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-xl shadow-2xl max-w-md w-full animate-fade-in">
+            <div class="px-6 py-4 border-b border-slate-200">
+                <h3 class="text-lg font-bold text-slate-800">Pengaturan Desa</h3>
+            </div>
+            <form id="formPengaturan" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Nama Desa <span class="text-red-500">*</span></label>
+                    <input type="text" id="pengNamaDesa" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="Contoh: SUKAMAJU" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Nama Kepala Desa <span class="text-red-500">*</span></label>
+                    <input type="text" id="pengNamaKades" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="Nama lengkap" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">NIP Kepala Desa</label>
+                    <input type="text" id="pengNipKades" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="Opsional">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Nama Sekretaris Desa <span class="text-red-500">*</span></label>
+                    <input type="text" id="pengNamaSekdes" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="Nama lengkap" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">NIP Sekretaris Desa</label>
+                    <input type="text" id="pengNipSekdes" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="Opsional">
+                </div>
+                <div class="flex gap-2 pt-2">
+                    <button type="button" id="cancelPengaturan" class="flex-1 px-4 py-2 border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-50">Batal</button>
+                    <button type="submit" class="flex-1 gradient-bg text-white px-4 py-2 rounded-lg hover:opacity-90">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Detail -->
+    <div id="modalDetail" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-xl shadow-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto animate-fade-in">
+            <div class="sticky top-0 bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between">
+                <h3 class="text-lg font-bold text-slate-800">Detail Peraturan Desa</h3>
+                <button id="closeModal" class="text-slate-400 hover:text-slate-600">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+            <div id="modalContent" class="p-6 space-y-4"></div>
+        </div>
+    </div>
+
+    <!-- Modal Admin Login -->
+    <div id="modalAdmin" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-xl shadow-2xl max-w-md w-full animate-fade-in">
+            <div class="px-6 py-4 border-b border-slate-200">
+                <h3 class="text-lg font-bold text-slate-800">Verifikasi Admin</h3>
+            </div>
+            <form id="formAdmin" class="p-6">
+                <p class="text-sm text-slate-600 mb-4">Masukkan PIN admin untuk mengaktifkan mode hapus data.</p>
+                <input type="password" id="pinAdmin" placeholder="Masukkan PIN" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 mb-4" maxlength="6">
+                <div class="flex gap-2">
+                    <button type="button" id="cancelAdmin" class="flex-1 px-4 py-2 border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-50">Batal</button>
+                    <button type="submit" class="flex-1 gradient-bg text-white px-4 py-2 rounded-lg hover:opacity-90">Verifikasi</button>
+                </div>
+                <p class="text-xs text-slate-400 mt-3">Default PIN: 123456</p>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="hidden fixed bottom-4 right-4 bg-slate-800 text-white px-6 py-3 rounded-lg shadow-lg z-50 animate-fade-in no-print">
+        <div class="flex items-center gap-3">
+            <i id="toastIcon" class="fa-solid fa-circle-check"></i>
+            <span id="toastMessage"></span>
+        </div>
+    </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const STORAGE_KEY = 'buku_perdes_data_v2';
+    const SETTING_KEY = 'buku_perdes_setting_v1';
+    const ADMIN_PIN_KEY = 'buku_perdes_admin_pin';
+    let isAdminMode = false;
+    
+    // Init default PIN
+    if (!localStorage.getItem(ADMIN_PIN_KEY)) {
+        localStorage.setItem(ADMIN_PIN_KEY, '123456');
+    }
+
+    // Elements
+    const form = document.getElementById('formPerdes');
+    const tahunInput = document.getElementById('tahun');
+    const nomorPerdesInput = document.getElementById('nomorPerdes');
+    const tableBody = document.getElementById('tableBody');
+    const emptyState = document.getElementById('emptyState');
+    const filterTahun = document.getElementById('filterTahun');
+    const filterNomor = document.getElementById('filterNomor');
+    const filterKeyword = document.getElementById('filterKeyword');
+
+    // Set default tahun
+    tahunInput.value = new Date().getFullYear();
+    updateNomorOtomatis();
+    loadPengaturan();
+
+    // Load data
+    loadData();
+    updateStats();
+    updateFilterTahun();
+
+    // Event Listeners
+    tahunInput.addEventListener('change', updateNomorOtomatis);
+    form.addEventListener('submit', handleSubmit);
+    filterTahun.addEventListener('change', renderTable);
+    filterNomor.addEventListener('input', debounce(renderTable, 300));
+    filterKeyword.addEventListener('input', debounce(renderTable, 300));
+    
+    document.getElementById('btnExportExcel').addEventListener('click', exportExcel);
+    document.getElementById('btnExportPDF').addEventListener('click', exportPDF);
+    document.getElementById('btnBackup').addEventListener('click', backupData);
+    document.getElementById('restoreFile').addEventListener('change', restoreData);
+    document.getElementById('btnModeAdmin').addEventListener('click', showAdminModal);
+    document.getElementById('formAdmin').addEventListener('submit', verifyAdmin);
+    document.getElementById('cancelAdmin').addEventListener('click', closeAdminModal);
+    document.getElementById('closeModal').addEventListener('click', closeModal);
+    document.getElementById('btnPengaturan').addEventListener('click', showPengaturan);
+    document.getElementById('formPengaturan').addEventListener('submit', savePengaturan);
+    document.getElementById('cancelPengaturan').addEventListener('click', closePengaturan);
+    document.getElementById('btnPrint').addEventListener('click', handlePrint);
+
+    // Functions
+    function getData() {
+        const data = localStorage.getItem(STORAGE_KEY);
+        return data ? JSON.parse(data) : [];
+    }
+
+    function saveData(data) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+
+    function getPengaturan() {
+        const setting = localStorage.getItem(SETTING_KEY);
+        return setting ? JSON.parse(setting) : { namaDesa: '', namaKades: '', nipKades: '', namaSekdes: '', nipSekdes: '' };
+    }
+
+    function loadPengaturan() {
+        const s = getPengaturan();
+        if (s.namaDesa) document.getElementById('printNamaDesa').textContent = s.namaDesa;
+        if (s.namaDesa) document.getElementById('ttdNamaDesa').textContent = s.namaDesa;
+        if (s.namaKades) document.getElementById('ttdKepalaDesa').textContent = s.namaKades;
+        if (s.nipKades) document.getElementById('ttdNipKades').textContent = s.nipKades;
+        if (s.namaSekdes) document.getElementById('ttdSekdes').textContent = s.namaSekdes;
+        if (s.nipSekdes) document.getElementById('ttdNipSekdes').textContent = s.nipSekdes;
+    }
+
+    function updateNomorOtomatis() {
+        const tahun = tahunInput.value;
+        if (!tahun) return;
+        
+        const data = getData().filter(d => d.tahun == tahun);
+        const lastNomor = data.length > 0 ? Math.max(...data.map(d => parseInt(d.nomor))) : 0;
+        const nextNomor = String(lastNomor + 1).padStart(2, '0');
+        nomorPerdesInput.value = `${nextNomor}/${tahun}`;
+    }
+
+    function handleSubmit(e) {
+        e.preventDefault();
+        
+        const tahun = parseInt(tahunInput.value);
+        const tglPerdes = document.getElementById('tglPerdes').value;
+        const noTglBpd = document.getElementById('noTglBpd').value.trim();
+        const tentang = document.getElementById('tentang').value.trim();
+        const uraianSingkat = document.getElementById('uraianSingkat').value.trim();
+        const tglKesepakatan = document.getElementById('tglKesepakatan').value;
+        const noTglDilaporkan = document.getElementById('noTglDilaporkan').value.trim();
+        const noTglLembaran = document.getElementById('noTglLembaran').value.trim();
+        const noTglBerita = document.getElementById('noTglBerita').value.trim();
+        const keterangan = document.getElementById('keterangan').value.trim();
+        const filePdf = document.getElementById('filePdf').files[0];
+
+        // Validasi
+        if (!tentang || !tglPerdes) {
+            showToast('Harap lengkapi field wajib: Tentang dan Tanggal Perdes', 'error');
+            return;
+        }
+
+        if (filePdf && filePdf.size > 5 * 1024 * 1024) {
+            showToast('Ukuran file PDF maksimal 5MB', 'error');
+            return;
+        }
+
+        const data = getData();
+        const dataTahunIni = data.filter(d => d.tahun == tahun);
+        const nomor = dataTahunIni.length > 0 ? Math.max(...dataTahunIni.map(d => parseInt(d.nomor))) + 1 : 1;
+        const nomorPerdes = `${String(nomor).padStart(2, '0')}/${tahun}`;
+
+        // Cek duplikat nomor - double protection
+        if (data.find(d => d.nomorPerdes === nomorPerdes)) {
+            showToast('Nomor Perdes sudah ada. Sistem akan refresh nomor otomatis.', 'error');
+            updateNomorOtomatis();
+            return;
+        }
+
+        const newPerdes = {
+            id: Date.now(),
+            nomor: nomor,
+            tahun: tahun,
+            nomorPerdes: nomorPerdes,
+            tglPerdes: tglPerdes,
+            noTglBpd: noTglBpd || '-',
+            tentang: tentang,
+            uraianSingkat: uraianSingkat || '-',
+            tglKesepakatan: tglKesepakatan || '-',
+            noTglDilaporkan: noTglDilaporkan || '-',
+            noTglLembaran: noTglLembaran || '-',
+            noTglBerita: noTglBerita || '-',
+            keterangan: keterangan || '-',
+            fileName: filePdf ? filePdf.name : null,
+            fileSize: filePdf ? formatFileSize(filePdf.size) : null,
+            createdAt: new Date().toISOString()
+        };
+
+        data.push(newPerdes);
+        saveData(data);
+        
+        showToast('Peraturan Desa berhasil disimpan', 'success');
+        form.reset();
+        tahunInput.value = new Date().getFullYear();
+        updateNomorOtomatis();
+        loadData();
+        updateStats();
+        updateFilterTahun();
+    }
+
+    function loadData() {
+        renderTable();
+    }
+
+    function renderTable() {
+        const data = getData();
+        const tahunFilter = filterTahun.value;
+        const nomorFilter = filterNomor.value.toLowerCase();
+        const keywordFilter = filterKeyword.value.toLowerCase();
+
+        let filtered = data.filter(item => {
+            const matchTahun = !tahunFilter || item.tahun == tahunFilter;
+            const matchNomor = !nomorFilter || item.nomorPerdes.toLowerCase().includes(nomorFilter);
+            const matchKeyword = !keywordFilter || item.tentang.toLowerCase().includes(keywordFilter);
+            return matchTahun && matchNomor && matchKeyword;
+        });
+
+        filtered.sort((a, b) => a.nomor - b.nomor || a.tahun - b.tahun);
+
+        // Update print tahun
+        const selectedYear = tahunFilter || new Date().getFullYear();
+        document.getElementById('printTahun').textContent = selectedYear;
+
+        if (filtered.length === 0) {
+            tableBody.innerHTML = '';
+            emptyState.classList.remove('hidden');
+            return;
+        }
+
+        emptyState.classList.add('hidden');
+        tableBody.innerHTML = filtered.map((item, idx) => `
+            <tr class="animate-fade-in">
+                <td class="px-2 py-2 text-center">${idx + 1}</td>
+                <td class="px-2 py-2 text-center">${item.nomorPerdes}<br>${item.tglPerdes !== '-' ? formatDate(item.tglPerdes) : '-'}</td>
+                <td class="px-2 py-2 text-center">${item.noTglBpd}</td>
+                <td class="px-2 py-2">${item.tentang}</td>
+                <td class="px-2 py-2">${item.uraianSingkat}</td>
+                <td class="px-2 py-2 text-center">${item.tglKesepakatan !== '-' ? formatDate(item.tglKesepakatan) : '-'}</td>
+                <td class="px-2 py-2 text-center">${item.noTglDilaporkan}</td>
+                <td class="px-2 py-2 text-center">${item.noTglLembaran}</td>
+                <td class="px-2 py-2 text-center">${item.noTglBerita}</td>
+                <td class="px-2 py-2 text-center">${item.keterangan}</td>
+                <td class="px-2 py-2 text-center no-print">
+                    <div class="flex items-center justify-center gap-2">
+                        <button onclick="showDetail(${item.id})" class="text-blue-600 hover:text-blue-800" title="Lihat Detail">
+                            <i class="fa-solid fa-eye"></i>
+                        </button>
+                        ${isAdminMode ? `
+                        <button onclick="deletePerdes(${item.id})" class="text-red-600 hover:text-red-800" title="Hapus">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                        ` : ''}
+                    </div>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    function updateStats() {
+        const data = getData();
+        const currentYear = new Date().getFullYear();
+        const years = [...new Set(data.map(d => d.tahun))];
+        
+        document.getElementById('totalPerdes').textContent = data.length;
+        document.getElementById('tahunAktif').textContent = years.length;
+        document.getElementById('perdesTahunIni').textContent = data.filter(d => d.tahun == currentYear).length;
+        document.getElementById('fileCount').textContent = data.filter(d => d.fileName).length;
+    }
+
+    function updateFilterTahun() {
+        const data = getData();
+        const years = [...new Set(data.map(d => d.tahun))].sort((a, b) => b - a);
+        filterTahun.innerHTML = '<option value="">Semua Tahun</option>' + 
+            years.map(y => `<option value="${y}">${y}</option>`).join('');
+    }
+
+    function exportExcel() {
+        const data = getData();
+        if (data.length === 0) {
+            showToast('Tidak ada data untuk diekspor', 'error');
+            return;
+        }
+
+        const s = getPengaturan();
+        const aoa = [
+            ['PEMERINTAH DESA ' + (s.namaDesa || '________').toUpperCase()],
+            ['BUKU PERATURAN DI DESA'],
+            ['TAHUN ' + (filterTahun.value || new Date().getFullYear())],
+            [],
+            ['NO URUT', 'NOMOR DAN TANGGAL\nPERATURAN DESA', 'NOMOR DAN TANGGAL\nKEPUTUSAN BPD', 'TENTANG', 'URAIAN SINGKAT', 'TANGGAL KESEPAKATAN\nPERATURAN DESA', 'NOMOR DAN TANGGAL\nDILAPORKAN', 'NOMOR DAN TANGGAL\nDIUNDANGKAN DALAM\nLEMBARAN DESA', 'NOMOR DAN TANGGAL\nDIUNDANGKAN DALAM\nBERITA DESA', 'KETERANGAN']
+        ];
+
+        data.sort((a, b) => a.nomor - b.nomor || a.tahun - b.tahun).forEach((item, idx) => {
+            aoa.push([
+                idx + 1,
+                item.nomorPerdes + '\n' + (item.tglPerdes !== '-' ? formatDate(item.tglPerdes) : '-'),
+                item.noTglBpd,
+                item.tentang,
+                item.uraianSingkat,
+                item.tglKesepakatan !== '-' ? formatDate(item.tglKesepakatan) : '-',
+                item.noTglDilaporkan,
+                item.noTglLembaran,
+                item.noTglBerita,
+                item.keterangan
+            ]);
+        });
+
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+        ws['!cols'] = [{wch:5},{wch:18},{wch:25},{wch:15},{wch:18},{wch:20},{wch:15}];
+        
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Buku Perdes');
+        XLSX.writeFile(wb, `Buku_Perdes_${new Date().getFullYear()}.xlsx`);
+        showToast('Data berhasil diekspor ke Excel', 'success');
+    }
+
+    function exportPDF() {
+        const data = getData();
+        if (data.length === 0) {
+            showToast('Tidak ada data untuk diekspor', 'error');
+            return;
+        }
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF('l', 'mm', 'a4');
+        const s = getPengaturan();
+        
+        doc.setFontSize(12);
+        doc.text('PEMERINTAH DESA ' + (s.namaDesa || '________').toUpperCase(), 148, 15, { align: 'center' });
+        doc.setFontSize(14);
+        doc.text('BUKU PERATURAN DI DESA', 148, 22, { align: 'center' });
+        doc.setFontSize(11);
+        doc.text('TAHUN ' + (filterTahun.value || new Date().getFullYear()), 148, 28, { align: 'center' });
+
+        const tableData = data.map((item, idx) => [
+            idx + 1,
+            item.nomorPerdes + '\n' + (item.tglPerdes !== '-' ? formatDate(item.tglPerdes) : '-'),
+            item.noTglBpd,
+            item.tentang,
+            item.uraianSingkat,
+            item.tglKesepakatan !== '-' ? formatDate(item.tglKesepakatan) : '-',
+            item.noTglDilaporkan,
+            item.noTglLembaran,
+            item.noTglBerita,
+            item.keterangan
+        ]);
+
+        doc.autoTable({
+            startY: 35,
+            head: [['No', 'No & Tgl\nPerdes', 'No & Tgl\nBPD', 'Tentang', 'Uraian\nSingkat', 'Tgl\nKesepakatan', 'No & Tgl\nDilaporkan', 'No & Tgl\nLembaran', 'No & Tgl\nBerita', 'Ket']],
+            body: tableData,
+            styles: { fontSize: 7, cellPadding: 1, lineColor: 0, lineWidth: 0.1 },
+            headStyles: { fillColor: [226, 232, 240], textColor: 0, fontStyle: 'bold', halign: 'center' },
+            columnStyles: {
+                0: { cellWidth: 8, halign: 'center' },
+                1: { cellWidth: 22, halign: 'center' },
+                2: { cellWidth: 22, halign: 'center' },
+                3: { cellWidth: 35 },
+                4: { cellWidth: 35 },
+                5: { cellWidth: 20, halign: 'center' },
+                6: { cellWidth: 22, halign: 'center' },
+                7: { cellWidth: 28, halign: 'center' },
+                8: { cellWidth: 28, halign: 'center' },
+                9: { cellWidth: 18, halign: 'center' }
+            }
+        });
+
+        doc.save(`Buku_Perdes_${new Date().getFullYear()}.pdf`);
+        showToast('Data berhasil diekspor ke PDF', 'success');
+    }
+
+    function handlePrint() {
+        const data = getData();
+        if (data.length === 0) {
+            showToast('Tidak ada data untuk dicetak', 'error');
+            return;
+        }
+        window.print();
+    }
+
+    function backupData() {
+        const data = { perdes: getData(), setting: getPengaturan() };
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `backup_perdes_${new Date().toISOString().split('T')[0]}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Backup berhasil diunduh', 'success');
+    }
+
+    function restoreData(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            try {
+                const data = JSON.parse(event.target.result);
+                if (!data.perdes || !Array.isArray(data.perdes)) throw new Error('Format tidak valid');
+                
+                if (confirm('Restore akan menimpa data saat ini. Lanjutkan?')) {
+                    saveData(data.perdes);
+                    if (data.setting) {
+                        localStorage.setItem(SETTING_KEY, JSON.stringify(data.setting));
+                        loadPengaturan();
+                    }
+                    loadData();
+                    updateStats();
+                    updateFilterTahun();
+                    updateNomorOtomatis();
+                    showToast('Data berhasil direstore', 'success');
+                }
+            } catch (err) {
+                showToast('File backup tidak valid', 'error');
+            }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+    }
+
+    function showPengaturan() {
+        const s = getPengaturan();
+        document.getElementById('pengNamaDesa').value = s.namaDesa;
+        document.getElementById('pengNamaKades').value = s.namaKades;
+        document.getElementById('pengNipKades').value = s.nipKades;
+        document.getElementById('pengNamaSekdes').value = s.namaSekdes;
+        document.getElementById('pengNipSekdes').value = s.nipSekdes;
+        document.getElementById('modalPengaturan').classList.remove('hidden');
+    }
+
+    function closePengaturan() {
+        document.getElementById('modalPengaturan').classList.add('hidden');
+    }
+
+    function savePengaturan(e) {
+        e.preventDefault();
+        const setting = {
+            namaDesa: document.getElementById('pengNamaDesa').value.trim(),
+            namaKades: document.getElementById('pengNamaKades').value.trim(),
+            nipKades: document.getElementById('pengNipKades').value.trim(),
+            namaSekdes: document.getElementById('pengNamaSekdes').value.trim(),
+            nipSekdes: document.getElementById('pengNipSekdes').value.trim()
+        };
+        localStorage.setItem(SETTING_KEY, JSON.stringify(setting));
+        loadPengaturan();
+        closePengaturan();
+        showToast('Pengaturan desa berhasil disimpan', 'success');
+    }
+
+    function showAdminModal() {
+        document.getElementById('modalAdmin').classList.remove('hidden');
+    }
+
+    function closeAdminModal() {
+        document.getElementById('modalAdmin').classList.add('hidden');
+        document.getElementById('pinAdmin').value = '';
+    }
+
+    function verifyAdmin(e) {
+        e.preventDefault();
+        const pin = document.getElementById('pinAdmin').value;
+        const correctPin = localStorage.getItem(ADMIN_PIN_KEY);
+        
+        if (pin === correctPin) {
+            isAdminMode = true;
+            document.getElementById('btnModeAdmin').innerHTML = '<i class="fa-solid fa-user-shield mr-2"></i>Admin Aktif';
+            document.getElementById('btnModeAdmin').classList.add('bg-emerald-500');
+            closeAdminModal();
+            renderTable();
+            showToast('Mode admin diaktifkan', 'success');
+        } else {
+            showToast('PIN salah', 'error');
+        }
+    }
+
+    function closeModal() {
+        document.getElementById('modalDetail').classList.add('hidden');
+    }
+
+    function showToast(message, type = 'success') {
+        const toast = document.getElementById('toast');
+        const icon = document.getElementById('toastIcon');
+        const msg = document.getElementById('toastMessage');
+        
+        msg.textContent = message;
+        icon.className = type === 'success' ? 'fa-solid fa-circle-check' : 'fa-solid fa-circle-exclamation';
+        toast.classList.remove('hidden');
+        
+        setTimeout(() => {
+            toast.classList.add('hidden');
+        }, 3000);
+    }
+
+    function formatDate(dateStr) {
+        if (!dateStr || dateStr === '-') return '-';
+        const date = new Date(dateStr);
+        const day = String(date.getDate()).padStart(2, '0');
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const year = date.getFullYear();
+        return `${day}-${month}-${year}`;
+    }
+
+    function formatFileSize(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / 1048576).toFixed(1) + ' MB';
+    }
+
+    function debounce(func, wait) {
+        let timeout;
+        return function executedFunction(...args) {
+            const later = () => {
+                clearTimeout(timeout);
+                func(...args);
+            };
+            clearTimeout(timeout);
+            timeout = setTimeout(later, wait);
+        };
+    }
+
+    // Global functions for onclick
+    window.showDetail = function(id) {
+        const item = getData().find(d => d.id === id);
+        if (!item) return;
+
+        document.getElementById('modalContent').innerHTML = `
+            <div class="space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-sm text-slate-500">Nomor Perdes</label>
+                        <p class="font-semibold text-slate-800">${item.nomorPerdes}</p>
+                    </div>
+                    <div>
+                        <label class="text-sm text-slate-500">Tanggal Perdes</label>
+                        <p class="font-semibold text-slate-800">${formatDate(item.tglPerdes)}</p>
+                    </div>
+                </div>
+                <div>
+                    <label class="text-sm text-slate-500">No & Tgl Keputusan BPD</label>
+                    <p class="font-medium text-slate-800">${item.noTglBpd}</p>
+                </div>
+                <div>
+                    <label class="text-sm text-slate-500">Tentang</label>
+                    <p class="font-medium text-slate-800">${item.tentang}</p>
+                </div>
+                <div>
+                    <label class="text-sm text-slate-500">Uraian Singkat</label>
+                    <p class="font-medium text-slate-800">${item.uraianSingkat}</p>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-sm text-slate-500">Tgl Kesepakatan Perdes</label>
+                        <p class="font-medium text-slate-800">${formatDate(item.tglKesepakatan)}</p>
+                    </div>
+                    <div>
+                        <label class="text-sm text-slate-500">No & Tgl Dilaporkan</label>
+                        <p class="font-medium text-slate-800">${item.noTglDilaporkan}</p>
+                    </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-sm text-slate-500">Lembaran Desa</label>
+                        <p class="font-medium text-slate-800">${item.noTglLembaran}</p>
+                    </div>
+                    <div>
+                        <label class="text-sm text-slate-500">Berita Desa</label>
+                        <p class="font-medium text-slate-800">${item.noTglBerita}</p>
+                    </div>
+                </div>
+                <div>
+                    <label class="text-sm text-slate-500">Keterangan</label>
+                    <p class="font-medium text-slate-800">${item.keterangan}</p>
+                </div>
+                ${item.fileName ? `
+                <div class="bg-blue-50 p-4 rounded-lg border border-blue-200">
+                    <div class="flex items-center gap-3">
+                        <i class="fa-solid fa-file-pdf text-2xl text-red-600"></i>
+                        <div>
+                            <p class="font-medium text-slate-800">${item.fileName}</p>
+                            <p class="text-xs text-slate-500">${item.fileSize}</p>
+                        </div>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-2">* File disimpan secara lokal di perangkat</p>
+                </div>
+                ` : ''}
+                <div class="text-xs text-slate-400 pt-4 border-t">
+                    Dibuat: ${new Date(item.createdAt).toLocaleString('id-ID')}
+                </div>
+            </div>
+        `;
+        document.getElementById('modalDetail').classList.remove('hidden');
+    };
+
+    window.deletePerdes = function(id) {
+        if (!isAdminMode) {
+            showToast('Hanya admin yang dapat menghapus data', 'error');
+            return;
+        }
+
+        if (confirm('Yakin ingin menghapus data ini? Data yang dihapus tidak dapat dikembalikan.')) {
+            const data = getData().filter(d => d.id !== id);
+            saveData(data);
+            loadData();
+            updateStats();
+            updateFilterTahun();
+            updateNomorOtomatis();
+            showToast('Data berhasil dihapus', 'success');
+        }
+    };
+});
+</script>
+<script>(function(){document.addEventListener("click",function(e){var a=e.target.closest("[data-product-id]");if(!a)return;e.preventDefault();var pid=a.getAttribute("data-product-id");if(pid)parent.postMessage({type:"ecto-artifact-link-click",productId:pid},"*")})})();</script>
+</body>
+</html>
